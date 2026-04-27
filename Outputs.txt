@@ -1,0 +1,17 @@
+Outputs
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Key                 AgentFunctionArn
+Description         ARN de la funci?n del agente
+Value               arn:aws:lambda:us-east-2:258493626704:function:agente-multicliente-mcp-01-agent
+
+Key                 ApiUrl
+Description         URL del API Gateway
+Value               https://afncntjgr4.execute-api.us-east-2.amazonaws.com/Dev/chat
+
+Key                 BearerTokenInfo
+Description         Informaci?n sobre el token Bearer
+Value               Usa: Authorization: ${BearerToken}
+
+Key                 AuthorizerFunctionArn
+Description         ARN de la funci?n autenticadora
+Value               arn:aws:lambda:us-east-2:258493626704:function:agente-multicliente-mcp-01-authorizer

@@ -1,0 +1,14 @@
+version = 0.1
+
+[dev.deploy.parameters]
+stack_name = "supervisor"
+resolve_s3 = true
+s3_prefix = "supervisor"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "McpServerUrl=\"http://18.189.185.91:8080/mcp\" ClientId=\"489\" TagCliente=\"demo_ia\""
+image_repositories = []
+profile = "cta4461"
+
+[dev.global.parameters]
+region = "us-east-2"

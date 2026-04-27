@@ -1,0 +1,7 @@
+# Dependencias para las funciones Lambda
+strands-agents
+strands-agents-tools
+pytz
+mcp
+boto3
+botocore

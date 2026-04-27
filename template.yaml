@@ -1,0 +1,147 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: "Lambda Agent para invocación directa"
+
+Parameters:
+  # AnthropicApiKey:
+  #   Type: String
+  #   Description: 'API Key de Anthropic (si es requerido)'
+  #   NoEcho: true
+  #   Default: ''
+
+  McpServerUrl:
+    Type: String
+    Description: "URL del servidor MCP de Odoo"
+    Default: "http://18.189.185.91:8080/mcp"
+
+  ClientId:
+    Type: String
+    Description: "ID de cliente para la autenticación"
+    Default: "489"
+  TagCliente:
+    Type: String
+    Description: "Valor de la etiqueta cliente_ia"
+    Default: "demo_ia"
+
+  AuthToken:
+    Type: String
+    Description: "Token Bearer para autorizar llamadas a la Function URL"
+    NoEcho: true
+    Default: "jdT651PCrTbw3g5KqoWXDfVEYwcIjiDVDO8hVH02ZEO7lQKeQOVURYsW0uKt7Pky"
+
+Globals:
+  Function:
+    Timeout: 900
+    MemorySize: 1024
+    Runtime: python3.12
+    # Environment:
+    #   Variables:
+    #     AWS_DEFAULT_REGION: 'us-east-2'
+
+Resources:
+  # Bucket S3 para sesiones del agente
+  AgentSessionsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${AWS::StackName}-sessions-${AWS::AccountId}"
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: cliente_ia
+          Value: !Ref TagCliente
+
+  # Función Lambda Principal del Agente
+  StrandsAgentFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-agent"
+      CodeUri: ./src # lambda_function ### lambda_deployment.zip
+      Handler: lambda_function.lambda_handler
+      Tags:
+        cliente_ia: !Ref TagCliente
+      Environment:
+        Variables:
+          #ANTHROPIC_API_KEY: !Ref AnthropicApiKey
+          MCP_SERVER_URL: !Ref McpServerUrl
+          #MCP_GOOGLE_SERVER_URL:
+          MAX_RETRIES: "5"
+          RETRY_DELAY: "15"
+          CLIENTID: !Ref ClientId
+          S3_BUCKET_NAME: !Ref AgentSessionsBucket
+          FUNCTION_NAME: "agente-demos-agent"
+          AUTH_TOKEN: !Ref AuthToken
+
+          #AWS_DEFAULT_REGION: 'us-east-2' # Marca error con sam deploy --guided
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - "*"
+          AllowMethods:
+            - POST
+          AllowHeaders:
+            - Authorization
+            - Content-Type
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            # Permisos para Bedrock Claude
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - !Sub "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0"
+                - !Sub "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-west-1::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-east-1::foundation-model/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-west-2::foundation-model/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:eu-west-1::foundation-model/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:eu-central-1::foundation-model/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:ap-southeast-1::foundation-model/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:ap-northeast-1::foundation-model/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-east-2:446100759256:inference-profile/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-east-1:446100759256:inference-profile/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-west-1:446100759256:inference-profile/us.anthropic.claude-sonnet-4-20250514-v1:0"
+                - !Sub "arn:aws:bedrock:us-west-2:446100759256:inference-profile/us.anthropic.claude-sonnet-4-20250514-v1:0"
+            # Permisos para S3
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+              Resource:
+                - !Sub "${AgentSessionsBucket.Arn}/*"
+            - Effect: Allow
+              Action:
+                - s3:ListBucket
+              Resource:
+                - !GetAtt AgentSessionsBucket.Arn
+
+            # Permisos básicos de Lambda
+            - Effect: Allow
+              Action:
+                - logs:CreateLogGroup
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource: "*"
+
+Outputs:
+  AgentFunctionArn:
+    Description: "ARN de la función del agente"
+    Value: !GetAtt StrandsAgentFunction.Arn
+
+  AgentFunctionName:
+    Description: "Nombre de la función del agente"
+    Value: !Ref StrandsAgentFunction
+
+  AgentFunctionUrl:
+    Description: "Function URL del agente (requiere header Authorization: Bearer <token>)"
+    Value: !GetAtt StrandsAgentFunctionUrl.FunctionUrl
